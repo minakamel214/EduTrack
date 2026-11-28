@@ -3,40 +3,46 @@
     Layout = "_Layout";
 }
 
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-md-5">
-            <div class="card shadow-sm border-0">
-                <div class="card-body p-4">
-                    <h2 class="card-title text-center mb-4 fw-bold text-primary">تسجيل الدخول</h2>
+<div class="auth-shell">
+    <div class="auth-visual">
+        <span class="brand-mark mb-4">E</span>
+        <h2>أهلاً بعودتك 👋</h2>
+        <p>سجل دخولك لمتابعة كورساتك، تكليفاتك، وتسليماتك بسهولة.</p>
+        <div class="auth-feature"><span class="tick">✓</span> متابعة التكليفات والdeadlines</div>
+        <div class="auth-feature"><span class="tick">✓</span> تسليم الحلول وتتبع الدرجات</div>
+        <div class="auth-feature"><span class="tick">✓</span> لوحة تحكم لكل المستخدمين</div>
+    </div>
 
-                    @if (ViewBag.ErrorMessage != null)
-                    {
-                        <div class="alert alert-danger">@ViewBag.ErrorMessage</div>
-                    }
+    <div class="auth-form">
+        <h1 class="mb-1">تسجيل الدخول</h1>
+        <p class="text-muted mb-4">أدخل بيانات حسابك للمتابعة</p>
 
-                    <form method="post" asp-controller="Account" asp-action="Login">
-                        @Html.AntiForgeryToken()
-                        <div class="mb-3">
-                            <label for="email" class="form-label fw-semibold">البريد الإلكتروني</label>
-                            <input type="email" id="email" name="email" class="form-control" placeholder="example@mail.com" required />
-                        </div>
-                        <div class="mb-3">
-                            <label for="password" class="form-label fw-semibold">كلمة المرور</label>
-                            <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required />
-                        </div>
-                        <div class="d-grid mt-4">
-                            <button type="submit" class="btn btn-primary btn-lg">دخول</button>
-                        </div>
-                    </form>
+        @if (ViewBag.ErrorMessage != null)
+        {
+            <div class="alert alert-danger" role="alert">@ViewBag.ErrorMessage</div>
+        }
 
-                    <hr />
-                    <p class="text-center text-muted mb-0">
-                        ليس لديك حساب؟
-                        <a asp-controller="Account" asp-action="Register" class="text-decoration-none">إنشاء حساب جديد</a>
-                    </p>
-                </div>
+        <form method="post" asp-controller="Account" asp-action="Login">
+            @Html.AntiForgeryToken()
+            <div class="mb-3">
+                <label for="email" class="form-label">البريد الإلكتروني</label>
+                <input type="email" id="email" name="email" class="form-control"
+                       placeholder="name@example.com" autocomplete="username" required />
             </div>
-        </div>
+            <div class="mb-3">
+                <label for="password" class="form-label">كلمة المرور</label>
+                <input type="password" id="password" name="password" class="form-control"
+                       placeholder="••••••••" autocomplete="current-password" required />
+            </div>
+            <div class="d-grid mt-4">
+                <button type="submit" class="btn btn-primary btn-lg">دخول</button>
+            </div>
+        </form>
+
+        <hr class="divider-soft" />
+        <p class="text-center text-muted mb-0">
+            ليس لديك حساب؟
+            <a asp-controller="Account" asp-action="Register" class="text-brand fw-semibold">إنشاء حساب جديد</a>
+        </p>
     </div>
 </div>

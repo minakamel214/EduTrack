@@ -8,110 +8,145 @@ using Microsoft.EntityFrameworkCore;
 namespace EduTrack.Controllers
 {
     [Authorize(Roles = "Admin")]
-
     public class InstructorController : Controller
     {
+        private const long MaxImageBytes = 5 * 1024 * 1024;
+        private static readonly string[] AllowedImageExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly SignInManager<ApplicationUser> _signInManager;
-        private readonly RoleManager<IdentityRole> _roleManager;
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _webHostEnvironment;
+        private readonly IConfiguration _configuration;
 
-
-        public InstructorController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, RoleManager<IdentityRole> roleManager, ApplicationDbContext context, IWebHostEnvironment webHostEnvironment)
+        public InstructorController(
+            UserManager<ApplicationUser> userManager,
+            ApplicationDbContext context,
+            IWebHostEnvironment webHostEnvironment,
+            IConfiguration configuration)
         {
             _userManager = userManager;
-            _signInManager = signInManager;
-            _roleManager = roleManager;
             _context = context;
             _webHostEnvironment = webHostEnvironment;
+            _configuration = configuration;
         }
 
         [HttpGet]
-        public IActionResult Index()
+        public async Task<IActionResult> Index()
         {
-            var instructors = _context.Instructors
+            var instructors = await _context.Instructors
+                .AsNoTracking()
                 .Include(i => i.User)
                 .Include(i => i.Courses)
-                .ToList();
+                .ToListAsync();
 
             return View(instructors);
         }
+
         [HttpGet]
-        public IActionResult Create()
-        {
-            return View();
-        }
+        public IActionResult Create() => View();
+
         [HttpPost]
-        public IActionResult Create(Instructor instructor, IFormFile? ImageFile)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(Instructor instructor, IFormFile? ImageFile)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
+                return View(instructor);
+
+            var email = instructor.Email.Trim();
+            if (await _userManager.FindByEmailAsync(email) != null)
             {
-                var user = new ApplicationUser
-                {
-                    UserName = instructor.Email,
-                    Email = instructor.Email,
-                    FullName = instructor.FullName,
-                    Address = string.Empty
-                };
-
-                var createUser = _userManager.CreateAsync(user, "Password1234").GetAwaiter().GetResult();
-                var roleAssignment = _userManager.AddToRoleAsync(user, "Instructor").GetAwaiter().GetResult();
-
-                string? savedFileName = null;
-
-                if (ImageFile != null && ImageFile.Length > 0)
-                {
-                    var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "instructors");
-                    Directory.CreateDirectory(uploadsFolder);
-
-                    string extension = Path.GetExtension(ImageFile.FileName);
-                    savedFileName = Guid.NewGuid().ToString() + extension;
-                    string filePath = Path.Combine(uploadsFolder, savedFileName);
-
-                    using (var fileStream = new FileStream(filePath, FileMode.Create))
-                    {
-                        ImageFile.CopyTo(fileStream);
-                    }
-                }
-
-                var instructorEntity = new Instructor
-                {
-                    FullName = instructor.FullName,
-                    Email = instructor.Email,
-                    Specialization = instructor.Specialization,
-                    Bio = instructor.Bio,
-                    UserId = user.Id,
-                    ImagePath = savedFileName
-                };
-
-                if (!createUser.Succeeded || !roleAssignment.Succeeded)
-                {
-                    ModelState.AddModelError(string.Empty, "حدث خطأ أثناء إنشاء المستخدم أو تعيين الدور.");
-                    return View(instructor);
-                }
-                _context.Instructors.Add(instructorEntity);
-                _context.SaveChanges();
-
-                return RedirectToAction(nameof(Index));
+                ModelState.AddModelError(nameof(instructor.Email), "هذا البريد الإلكتروني مستخدم بالفعل.");
+                return View(instructor);
             }
-            return View(instructor);
+
+            if (ImageFile != null && ImageFile.Length > 0)
+            {
+                var extension = Path.GetExtension(ImageFile.FileName).ToLowerInvariant();
+                if (!AllowedImageExtensions.Contains(extension))
+                    ModelState.AddModelError("ImageFile", "صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو GIF أو WEBP.");
+                else if (ImageFile.Length > MaxImageBytes)
+                    ModelState.AddModelError("ImageFile", "حجم الصورة يجب ألا يتجاوز 5 ميجابايت.");
+
+                if (!ModelState.IsValid)
+                    return View(instructor);
+            }
+
+            var user = new ApplicationUser
+            {
+                UserName = email,
+                Email = email,
+                FullName = instructor.FullName.Trim(),
+                Address = string.Empty,
+                EmailConfirmed = true
+            };
+
+            var createResult = await _userManager.CreateAsync(user, _configuration["Seed:InstructorPassword"] ?? "Password1234");
+            if (!createResult.Succeeded)
+            {
+                AddIdentityErrors(createResult);
+                return View(instructor);
+            }
+
+            var roleResult = await _userManager.AddToRoleAsync(user, "Instructor");
+            if (!roleResult.Succeeded)
+            {
+                AddIdentityErrors(roleResult);
+                await _userManager.DeleteAsync(user);
+                return View(instructor);
+            }
+
+            var savedFileName = await SaveImageAsync(ImageFile);
+
+            _context.Instructors.Add(new Instructor
+            {
+                FullName = user.FullName,
+                Email = email,
+                Specialization = instructor.Specialization,
+                Bio = instructor.Bio,
+                UserId = user.Id,
+                ImagePath = savedFileName
+            });
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "تمت إضافة المحاضر بنجاح.";
+            return RedirectToAction(nameof(Index));
         }
 
         [HttpGet]
-        public IActionResult Details(int id)
+        public async Task<IActionResult> Details(int id)
         {
-            var instructor = _context.Instructors
-                .Include(i => i.Courses) 
-                .FirstOrDefault(i => i.Id == id);
+            var instructor = await _context.Instructors
+                .AsNoTracking()
+                .Include(i => i.Courses)
+                .FirstOrDefaultAsync(i => i.Id == id);
 
             if (instructor == null)
-            {
                 return NotFound();
-            }
 
             return View(instructor);
         }
 
+        private async Task<string?> SaveImageAsync(IFormFile? file)
+        {
+            if (file == null || file.Length == 0)
+                return null;
+
+            var folder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "instructors");
+            Directory.CreateDirectory(folder);
+
+            var fileName = Guid.NewGuid().ToString() + Path.GetExtension(file.FileName).ToLowerInvariant();
+            var filePath = Path.Combine(folder, fileName);
+
+            await using var stream = new FileStream(filePath, FileMode.Create);
+            await file.CopyToAsync(stream);
+
+            return fileName;
+        }
+
+        private void AddIdentityErrors(IdentityResult result)
+        {
+            foreach (var error in result.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+        }
     }
 }

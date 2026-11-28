@@ -25,11 +25,26 @@ builder.Services.AddIdentity<ApplicationUser, Microsoft.AspNetCore.Identity.Iden
 
 var app = builder.Build();
 
+// تهيئة الأدوار وحساب الأدمن تلقائياً عند أول تشغيل
+using (var scope = app.Services.CreateScope())
+{
+    try
+    {
+        await DbInitializer.SeedAsync(scope.ServiceProvider, app.Configuration);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "تعذرت تهيئة قاعدة البيانات. تأكد من أن SQL Server يعمل وأن الـ migrations مطبقة.");
+    }
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
 }
+app.UseStaticFiles();
+
 app.UseRouting();
 
 app.UseAuthentication();

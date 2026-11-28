@@ -10,17 +10,17 @@ namespace EduTrack.Models
 
         [Required(ErrorMessage = "اسم المحاضر مطلوب")]
         [Display(Name = "اسم المحاضر")]
-        public string FullName { get; set; }
+        public string FullName { get; set; } = string.Empty;
 
 
         [Required(ErrorMessage = "البريد الإلكتروني مطلوب")]
         [Display(Name = "البريد الإلكتروني")]
-        public string Email { get; set; }
+        public string Email { get; set; } = string.Empty;
 
 
         [Required(ErrorMessage = "التخصص مطلوب")]
         [Display(Name = "التخصص")]
-        public string Specialization { get; set; }
+        public string Specialization { get; set; } = string.Empty;
 
 
         [Display(Name = "نبذة عن المحاضر")]

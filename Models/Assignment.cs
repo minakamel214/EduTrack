@@ -9,11 +9,11 @@ namespace EduTrack.Models
 
         [Required(ErrorMessage = "عنوان التاسك مطلوب")]
         [Display(Name = "عنوان التاسك")]
-        public string Title { get; set; }
+        public string Title { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "تفاصيل التاسك مطلوبة")]
         [Display(Name = "شرح المطلوب")]
-        public string Description { get; set; }
+        public string Description { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "آخر موعد للتسليم مطلوب")]
         [Display(Name = "آخر موعد للتسليم (Deadline)")]

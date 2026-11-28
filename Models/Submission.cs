@@ -13,7 +13,7 @@ namespace EduTrack.Models
         // مسار ملف الحل المرفوع من الطالب داخل wwwroot/uploads/submissions
         [Required]
         [Display(Name = "ملف الحل")]
-        public string SolutionFilePath { get; set; }
+        public string SolutionFilePath { get; set; } = string.Empty;
 
         [Display(Name = "ملاحظات الطالب")]
         public string? StudentNotes { get; set; }

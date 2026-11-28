@@ -1,32 +1,41 @@
 @model List<EduTrack.Models.Submission>
 @{
     ViewData["Title"] = "تسليماتي";
-    Layout = "_Layout";
 }
 
-<div class="container py-4">
-    <h2 class="fw-bold mb-4">تسليماتي</h2>
+<div class="page-heading">
+    <div>
+        <h1 class="page-title">تسليماتي</h1>
+        <p class="page-subtitle">تابع حلولك ودرجاتك وملاحظات المحاضرين</p>
+    </div>
+    <a asp-controller="Courses" asp-action="Index" class="btn btn-outline-primary">تصفح الكورسات</a>
+</div>
 
-    @if (Model == null || !Model.Any())
-    {
-        <div class="alert alert-info text-center">
-            لم تقم بأي تسليم حتى الآن.
-            <a asp-controller="Courses" asp-action="Index" class="ms-2">استعراض الكورسات</a>
+@if (Model == null || !Model.Any())
+{
+    <div class="panel panel-body">
+        <div class="empty-state mb-0">
+            <div class="empty-icon">📤</div>
+            <h3 class="h5 fw-bold mb-2">لم تقم بأي تسليم حتى الآن</h3>
+            <p class="mb-3">تصفح كورساتك وسلم حلول التكليفات من هناك.</p>
+            <a asp-controller="Courses" asp-action="Index" class="btn btn-primary">استعراض الكورسات</a>
         </div>
-    }
-    else
-    {
+    </div>
+}
+else
+{
+    <div class="panel">
         <div class="table-responsive">
-            <table class="table table-hover align-middle shadow-sm">
-                <thead class="table-primary">
+            <table class="table align-middle mb-0">
+                <thead>
                     <tr>
                         <th>التاسك</th>
                         <th>الكورس</th>
-                        <th>تاريخ التسليم</th>
+                        <th>التاريخ</th>
                         <th>الحالة</th>
                         <th>الدرجة</th>
-                        <th>تعليق المحاضر</th>
-                        <th>ملف الحل</th>
+                        <th>ملاحظات المحاضر</th>
+                        <th>الملف</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -34,26 +43,23 @@
                     {
                         <tr>
                             <td class="fw-semibold">@(sub.Assignment?.Title ?? "-")</td>
-                            <td>@(sub.Assignment?.Course?.Title ?? "-")</td>
-                            <td>@sub.SubmittedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="text-muted">@(sub.Assignment?.Course?.Title ?? "-")</td>
+                            <td class="text-muted small">@sub.SubmittedAt.ToString("dd/MM/yyyy HH:mm")</td>
                             <td>
                                 @if (sub.Status == "Graded")
                                 {
-                                    <span class="badge bg-success">تم التصحيح</span>
+                                    <span class="badge badge-soft-success"><span class="status-dot"></span>تم التصحيح</span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-warning text-dark">قيد المراجعة</span>
+                                    <span class="badge badge-soft-warning"><span class="status-dot"></span>قيد المراجعة</span>
                                 }
                             </td>
                             <td>
                                 @if (sub.Grade.HasValue)
                                 {
                                     <strong class="text-success">@sub.Grade</strong>
-                                    @if (sub.Assignment != null)
-                                    {
-                                        <span class="text-muted small"> / @sub.Assignment.MaxDegree</span>
-                                    }
+                                    <span class="text-muted small">/ @(sub.Assignment?.MaxDegree ?? 100)</span>
                                 }
                                 else
                                 {
@@ -63,9 +69,10 @@
                             <td>
                                 @if (!string.IsNullOrEmpty(sub.InstructorFeedback))
                                 {
-                                    <span class="text-muted small" title="@sub.InstructorFeedback">
-                                        @(sub.InstructorFeedback.Length > 60
-                                            ? sub.InstructorFeedback.Substring(0, 60) + "..."
+                                    <span class="text-muted small"
+                                          title="@sub.InstructorFeedback">
+                                        @(sub.InstructorFeedback.Length > 55
+                                            ? sub.InstructorFeedback.Substring(0, 55) + "…"
                                             : sub.InstructorFeedback)
                                     </span>
                                 }
@@ -75,16 +82,13 @@
                                 }
                             </td>
                             <td>
-                                <a href="~/uploads/submissions/@sub.SolutionFilePath"
-                                   target="_blank"
-                                   class="btn btn-outline-secondary btn-sm">
-                                    تحميل
-                                </a>
+                                <a href="~/uploads/submissions/@sub.SolutionFilePath" target="_blank"
+                                   class="btn btn-outline-secondary btn-sm">تحميل</a>
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-    }
-</div>
+    </div>
+}

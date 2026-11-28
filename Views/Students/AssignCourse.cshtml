@@ -1,0 +1,61 @@
+@model EduTrack.Models.Student
+@{
+    ViewData["Title"] = "إسناد طالب إلى كورس";
+}
+
+<div class="page-heading">
+    <div>
+        <h1 class="page-title">إسناد طالب إلى كورس</h1>
+        <p class="page-subtitle">اختر الكورس الذي سينضم إليه الطالب</p>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="panel">
+            <div class="panel-header brand"><h2 class="section-title">بيانات الإسناد</h2></div>
+            <div class="panel-body p-lg">
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <span class="avatar avatar-md">
+                        @(string.IsNullOrEmpty(Model.FullName) ? "?" : Model.FullName.Substring(0, 1))
+                    </span>
+                    <div>
+                        <div class="fw-bold">@Model.FullName</div>
+                        <div class="text-muted small">@(string.IsNullOrEmpty(Model.PhoneNumber) ? "لا يوجد رقم هاتف مسجل" : Model.PhoneNumber)</div>
+                    </div>
+                </div>
+
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                <form method="post" asp-controller="Students" asp-action="AssignCourse" asp-route-id="@Model.Id">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-4">
+                        <label for="courseId" class="form-label">الكورس</label>
+                        <select id="courseId" name="courseId" class="form-select">
+                            <option value="">-- اختر الكورس --</option>
+                            @if (ViewBag.Courses != null)
+                            {
+                                foreach (var course in (List<EduTrack.Models.Course>)ViewBag.Courses)
+                                {
+                                    <option value="@course.Id" selected="@(course.Id == Model.CourseId ? "selected" : null)">
+                                        @course.Title
+                                    </option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="CourseId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary px-4">حفظ الإسناد</button>
+                        <a asp-controller="Students" asp-action="Index" class="btn btn-outline-secondary">إلغاء</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @await Html.PartialAsync("_ValidationScriptsPartial")
+}

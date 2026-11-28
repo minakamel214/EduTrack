@@ -10,18 +10,18 @@ namespace EduTrack.Models
 
         [Required(ErrorMessage = "اسم الطالب مطلوب")]
         [Display(Name = "اسم الطالب")]
-        public string FullName { get; set; }
+        public string FullName { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "رقم الهاتف مطلوب")]
         [Display(Name = "رقم الهاتف")]
-        public string PhoneNumber { get; set; }
+        public string PhoneNumber { get; set; } = string.Empty;
 
         [Display(Name = "الجامعة / الكلية")]
         public string? University { get; set; }
 
-        // الكورس المسجل فيه الطالب مباشرة
+        // الكورس المسجل فيه الطالب مباشرة (اختياري لحين إسناد الطالب لكورس)
         [Display(Name = "الكورس")]
-        public int CourseId { get; set; }
+        public int? CourseId { get; set; }
         public Course? Course { get; set; }
 
         // الربط مع جدول AspNetUsers (One-to-One)

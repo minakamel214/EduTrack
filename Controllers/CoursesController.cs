@@ -10,168 +10,195 @@ namespace EduTrack.Controllers
     [Authorize]
     public class CoursesController : Controller
     {
+        private const long MaxThumbnailBytes = 5 * 1024 * 1024;
+        private static readonly string[] AllowedImageExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IWebHostEnvironment _webHostEnvironment;
-        private string UniqueCourseFileName;
-        public CoursesController(ApplicationDbContext context, UserManager<ApplicationUser> userManager, IWebHostEnvironment webHostEnvironment)
+
+        public CoursesController(
+            ApplicationDbContext context,
+            UserManager<ApplicationUser> userManager,
+            IWebHostEnvironment webHostEnvironment)
         {
             _context = context;
             _userManager = userManager;
             _webHostEnvironment = webHostEnvironment;
         }
 
-        public IActionResult Index()
+        public async Task<IActionResult> Index()
         {
-            
-
+            var query = _context.Courses.AsNoTracking().Include(c => c.Students);
 
             if (User.IsInRole("Admin"))
+                return View(await query.ToListAsync());
+
+            var userId = _userManager.GetUserId(User);
+
+            if (User.IsInRole("Instructor"))
             {
-                var AllCourses = _context.Courses.ToList();
-                return View(AllCourses);
-            }
-            else if (User.IsInRole("Instructor"))
-            {
-                var userId = _userManager.GetUserId(User);
-                var instructor = _context.Instructors.FirstOrDefault(i => i.UserId == userId);
+                var instructor = await _context.Instructors.AsNoTracking()
+                    .FirstOrDefaultAsync(i => i.UserId == userId);
                 if (instructor != null)
-                {
-                    var instructorCourses = _context.Courses
-                        .Where(c => c.InstructorId == instructor.Id)
-                        .ToList();
-                    return View(instructorCourses);
-                }
+                    return View(await query.Where(c => c.InstructorId == instructor.Id).ToListAsync());
             }
             else if (User.IsInRole("Student"))
             {
-                var userId = _userManager.GetUserId(User);
-                var student = _context.Students.FirstOrDefault(s => s.UserId == userId);
-                if (student != null)
-                {
-                    var studentCourses = _context.Courses
-                        .Where(c => c.Students.Any(s => s.Id == student.Id))
-                        .ToList();
-                    return View(studentCourses);
-                }
+                return View(await query.Where(c => c.Students.Any(s => s.UserId == userId)).ToListAsync());
             }
+
             return View(new List<Course>());
         }
 
         [HttpGet]
         [Authorize(Roles = "Admin")]
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
+            await LoadInstructorsAsync();
             return View();
         }
+
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public IActionResult Create(Course course, IFormFile? ThumbnailFile)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(Course course, IFormFile? ThumbnailFile)
         {
-            if (ModelState.IsValid)
+            await ValidateCourseAsync(course.InstructorId);
+            ValidateThumbnail(ThumbnailFile);
+
+            if (!ModelState.IsValid)
             {
-                if (ThumbnailFile != null && ThumbnailFile.Length > 0)
-                {
-                    var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "courses");
-                    Directory.CreateDirectory(uploadsFolder);
-
-                    string extension = Path.GetExtension(ThumbnailFile.FileName);
-                    string uniqueCourseFileName = Guid.NewGuid().ToString() + extension;
-                    string filePath = Path.Combine(uploadsFolder, uniqueCourseFileName);
-
-                    using (var fileStream = new FileStream(filePath, FileMode.Create))
-                    {
-                        ThumbnailFile.CopyTo(fileStream);
-                    }
-
-                    course.ThumbnailPath = uniqueCourseFileName;
-                }
-
-                _context.Courses.Add(course);
-                _context.SaveChanges();
-                return RedirectToAction("Index");
+                await LoadInstructorsAsync();
+                return View(course);
             }
 
-            ViewBag.Instructors = _context.Instructors.ToList();
-            return View(course);
+            course.ThumbnailPath = await SaveThumbnailAsync(ThumbnailFile);
+
+            _context.Courses.Add(course);
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "تمت إضافة الكورس بنجاح.";
+            return RedirectToAction(nameof(Index));
         }
-            
-        
 
         [HttpGet]
         [Authorize(Roles = "Admin")]
-        public IActionResult Edit(int id)
+        public async Task<IActionResult> Edit(int id)
         {
-            var course = _context.Courses.Find(id);
+            var course = await _context.Courses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
             if (course == null)
-            {
                 return NotFound();
-            }
-            ViewBag.Instructors = _context.Instructors.ToList();
+
+            await LoadInstructorsAsync();
             return View(course);
         }
 
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public IActionResult Edit(int id, Course course, IFormFile? ThumbnailFile)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, Course course, IFormFile? ThumbnailFile)
         {
-            var existingCourse = _context.Courses
-                    .AsNoTracking()
-                    .FirstOrDefault(c => c.Id == id);
-
-            if (existingCourse == null)
-            {
+            if (id != course.Id)
                 return NotFound();
-            }
 
-            if (ThumbnailFile != null)
+            var existingCourse = await _context.Courses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
+            if (existingCourse == null)
+                return NotFound();
+
+            await ValidateCourseAsync(course.InstructorId);
+            ValidateThumbnail(ThumbnailFile);
+
+            if (!ModelState.IsValid)
             {
-                var oldPath = Path.Combine(_webHostEnvironment.WebRootPath, "images", "courses", existingCourse.ThumbnailPath);
-                if (System.IO.File.Exists(oldPath))
-                {
-                    System.IO.File.Delete(oldPath);
-                }
-                if (existingCourse.ThumbnailPath != null)
-                {
-                    var folder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "courses");
-                    var fileName = Guid.NewGuid() + Path.GetExtension(ThumbnailFile.FileName);
-                    var newPath = Path.Combine(folder, fileName);
-
-
-                    using (var stream = new FileStream(newPath, FileMode.Create))
-                    {
-                        ThumbnailFile.CopyTo(stream);
-                    }
-
-                    course.ThumbnailPath = fileName;
-                }
+                await LoadInstructorsAsync();
+                return View(course);
             }
-            else
-            {
-                course.ThumbnailPath = existingCourse.ThumbnailPath;
-            }
+
+            var newFileName = await SaveThumbnailAsync(ThumbnailFile);
+            course.ThumbnailPath = newFileName ?? existingCourse.ThumbnailPath;
 
             _context.Courses.Update(course);
-            _context.SaveChanges();
+            await _context.SaveChangesAsync();
 
+            // حذف الصورة القديمة فقط بعد نجاح الحفظ وبوجود صورة جديدة فعلية
+            if (newFileName != null && !string.IsNullOrEmpty(existingCourse.ThumbnailPath))
+                DeleteThumbnail(existingCourse.ThumbnailPath);
+
+            TempData["SuccessMessage"] = "تم حفظ تعديلات الكورس.";
             return RedirectToAction(nameof(Index));
-
-
         }
-        [HttpGet]
-       public IActionResult Details(int id)
+
+        public async Task<IActionResult> Details(int id)
         {
-            var course = _context.Courses
+            var course = await _context.Courses
+                .AsNoTracking()
                 .Include(c => c.Instructor)
                 .Include(c => c.Students)
                 .Include(c => c.Assignments)
-                .Include(c => c.Assignments)
-                .FirstOrDefault(c => c.Id == id);
+                    .ThenInclude(a => a.Submissions)
+                .FirstOrDefaultAsync(c => c.Id == id);
+
             if (course == null)
-            {
                 return NotFound();
+
+            if (User.IsInRole("Instructor"))
+            {
+                var instructor = await _context.Instructors.AsNoTracking()
+                    .FirstOrDefaultAsync(i => i.UserId == _userManager.GetUserId(User));
+                if (instructor == null || instructor.Id != course.InstructorId)
+                    return Forbid();
             }
+
             return View(course);
+        }
+
+        private async Task LoadInstructorsAsync()
+        {
+            ViewBag.Instructors = await _context.Instructors.AsNoTracking()
+                .OrderBy(i => i.FullName)
+                .ToListAsync();
+        }
+
+        private async Task ValidateCourseAsync(int instructorId)
+        {
+            if (!await _context.Instructors.AnyAsync(i => i.Id == instructorId))
+                ModelState.AddModelError("InstructorId", "المحاضر المحدد غير موجود.");
+        }
+
+        private void ValidateThumbnail(IFormFile? file)
+        {
+            if (file == null || file.Length == 0)
+                return;
+
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (!AllowedImageExtensions.Contains(extension))
+                ModelState.AddModelError("ThumbnailFile", "صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو GIF أو WEBP.");
+            else if (file.Length > MaxThumbnailBytes)
+                ModelState.AddModelError("ThumbnailFile", "حجم الصورة يجب ألا يتجاوز 5 ميجابايت.");
+        }
+
+        private async Task<string?> SaveThumbnailAsync(IFormFile? file)
+        {
+            if (file == null || file.Length == 0)
+                return null;
+
+            var folder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "courses");
+            Directory.CreateDirectory(folder);
+
+            var fileName = Guid.NewGuid().ToString() + Path.GetExtension(file.FileName).ToLowerInvariant();
+            var filePath = Path.Combine(folder, fileName);
+
+            await using var stream = new FileStream(filePath, FileMode.Create);
+            await file.CopyToAsync(stream);
+
+            return fileName;
+        }
+
+        private void DeleteThumbnail(string fileName)
+        {
+            var path = Path.Combine(_webHostEnvironment.WebRootPath, "images", "courses", fileName);
+            if (System.IO.File.Exists(path))
+                System.IO.File.Delete(path);
         }
     }
 }

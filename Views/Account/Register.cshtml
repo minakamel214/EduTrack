@@ -1,50 +1,93 @@
+@model EduTrack.ViewModels.RegisterViewModel
 @{
     ViewData["Title"] = "إنشاء حساب جديد";
     Layout = "_Layout";
 }
 
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow-sm border-0">
-                <div class="card-body p-4">
-                    <h2 class="card-title text-center mb-4 fw-bold text-primary">إنشاء حساب جديد</h2>
+<div class="auth-shell">
+    <div class="auth-visual">
+        <span class="brand-mark mb-4">E</span>
+        <h2>انضم إلى EduTrack</h2>
+        <p>حساب واحد يمنحك الوصول إلى الكورسات، التكليفات، وتسليماتك الدراسية.</p>
+        <div class="auth-feature"><span class="tick">✓</span> انضم إلى كورسك المفضل</div>
+        <div class="auth-feature"><span class="tick">✓</span> سلم حلولك بسهولة</div>
+        <div class="auth-feature"><span class="tick">✓</span> تابع درجاتك لحظة بلحظة</div>
+    </div>
 
-                    @if (ViewBag.ErrorMessage != null)
-                    {
-                        <div class="alert alert-danger">@ViewBag.ErrorMessage</div>
-                    }
+    <div class="auth-form">
+        <h1 class="mb-1">إنشاء حساب جديد</h1>
+        <p class="text-muted mb-4">املأ البيانات التالية للبدء</p>
 
-                    <form method="post" asp-controller="Account" asp-action="Register">
-                        @Html.AntiForgeryToken()
-                        <div class="mb-3">
-                            <label for="fullName" class="form-label fw-semibold">الاسم بالكامل</label>
-                            <input type="text" id="fullName" name="fullName" class="form-control" placeholder="محمد أحمد" required />
-                        </div>
-                        <div class="mb-3">
-                            <label for="email" class="form-label fw-semibold">البريد الإلكتروني</label>
-                            <input type="email" id="email" name="email" class="form-control" placeholder="example@mail.com" required />
-                        </div>
-                        <div class="mb-3">
-                            <label for="address" class="form-label fw-semibold">العنوان</label>
-                            <input type="text" id="address" name="address" class="form-control" placeholder="القاهرة، مصر" />
-                        </div>
-                        <div class="mb-3">
-                            <label for="password" class="form-label fw-semibold">كلمة المرور</label>
-                            <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required />
-                        </div>
-                        <div class="d-grid mt-4">
-                            <button type="submit" class="btn btn-success btn-lg">إنشاء الحساب</button>
-                        </div>
-                    </form>
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-                    <hr />
-                    <p class="text-center text-muted mb-0">
-                        لديك حساب بالفعل؟
-                        <a asp-controller="Account" asp-action="Login" class="text-decoration-none">تسجيل الدخول</a>
-                    </p>
+        <form method="post" asp-controller="Account" asp-action="Register">
+            @Html.AntiForgeryToken()
+            <div class="mb-3">
+                <label asp-for="FullName" class="form-label"></label>
+                <input asp-for="FullName" class="form-control" placeholder="محمد أحمد" />
+                <span asp-validation-for="FullName" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" placeholder="name@example.com" autocomplete="username" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="PhoneNumber" class="form-label"></label>
+                    <input asp-for="PhoneNumber" class="form-control" placeholder="01xxxxxxxxx" />
+                    <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="University" class="form-label"></label>
+                    <input asp-for="University" class="form-control" placeholder="جامعة القاهرة" />
+                    <span asp-validation-for="University" class="text-danger small"></span>
                 </div>
             </div>
-        </div>
+            <div class="mb-3">
+                <label asp-for="CourseId" class="form-label"></label>
+                <select asp-for="CourseId" class="form-select">
+                    <option value="">-- بدون كورس حالياً --</option>
+                    @if (ViewBag.Courses != null)
+                    {
+                        foreach (var course in (List<EduTrack.Models.Course>)ViewBag.Courses)
+                        {
+                            <option value="@course.Id">@course.Title</option>
+                        }
+                    }
+                </select>
+                <span asp-validation-for="CourseId" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Address" class="form-label"></label>
+                <input asp-for="Address" class="form-control" placeholder="القاهرة، مصر" />
+                <span asp-validation-for="Address" class="text-danger small"></span>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" placeholder="••••••••" autocomplete="new-password" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="ConfirmPassword" class="form-label"></label>
+                    <input asp-for="ConfirmPassword" class="form-control" placeholder="••••••••" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                </div>
+            </div>
+            <div class="d-grid mt-4">
+                <button type="submit" class="btn btn-success btn-lg">إنشاء الحساب</button>
+            </div>
+        </form>
+
+        <hr class="divider-soft" />
+        <p class="text-center text-muted mb-0">
+            لديك حساب بالفعل؟
+            <a asp-controller="Account" asp-action="Login" class="text-brand fw-semibold">تسجيل الدخول</a>
+        </p>
     </div>
 </div>
+
+@section Scripts {
+    @await Html.PartialAsync("_ValidationScriptsPartial")
+}

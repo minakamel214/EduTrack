@@ -1,7 +1,9 @@
 ﻿using EduTrack.Data;
 using EduTrack.Models;
+using EduTrack.ViewModels;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace EduTrack.Controllers
 {
@@ -9,119 +11,125 @@ namespace EduTrack.Controllers
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
-        private readonly RoleManager<IdentityRole> _roleManager;
         private readonly ApplicationDbContext _context;
 
-
-        public AccountController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, RoleManager<IdentityRole> roleManager, ApplicationDbContext context)
+        public AccountController(
+            UserManager<ApplicationUser> userManager,
+            SignInManager<ApplicationUser> signInManager,
+            ApplicationDbContext context)
         {
             _userManager = userManager;
             _signInManager = signInManager;
-            _roleManager = roleManager;
             _context = context;
         }
 
-        public IActionResult setupSystem()
-        {
-        IdentityRole r1  = new IdentityRole();
-            r1.Name = "Admin";
-            _roleManager.CreateAsync(r1).Wait();
-
-            IdentityRole r2 = new IdentityRole();
-            r2.Name = "Student";
-            _roleManager.CreateAsync(r2).Wait();
-
-            IdentityRole r3 = new IdentityRole();
-            r3.Name = "Instructor";
-            _roleManager.CreateAsync(r3).Wait();
-
-
-            ApplicationUser admin = new ApplicationUser();
-            admin.FullName = "CEO";
-            admin .Address = "Cairo"; 
-            admin.Email = "admin@example.com";
-            admin.UserName = "admin@example.com";
-
-            var result = _userManager.CreateAsync(admin, "Admin@123").Result;
-
-            if(result.Succeeded)
-            {
-                _userManager.AddToRoleAsync(admin, "Admin").Wait();
-            }
-            return Content("System setup completed successfully.");
-        }
-
-
         [HttpGet]
-        public IActionResult Register()
+        public async Task<IActionResult> Register()
         {
-            return View();
+            await LoadCoursesAsync();
+            return View(new RegisterViewModel());
         }
+
         [HttpPost]
-        public IActionResult Register(string fullName, string email, string password, string address)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Register(RegisterViewModel model)
         {
+            if (model.CourseId.HasValue &&
+                !await _context.Courses.AnyAsync(c => c.Id == model.CourseId.Value))
+            {
+                ModelState.AddModelError(nameof(model.CourseId), "الكورس المحدد غير موجود.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                await LoadCoursesAsync();
+                return View(model);
+            }
+
+            if (await _userManager.FindByEmailAsync(model.Email) != null)
+            {
+                ModelState.AddModelError(nameof(model.Email), "هذا البريد الإلكتروني مستخدم بالفعل.");
+                await LoadCoursesAsync();
+                return View(model);
+            }
+
             var user = new ApplicationUser
             {
-                FullName = fullName,
-                Email = email,
-                UserName = email,
-                Address = address
+                FullName = model.FullName.Trim(),
+                Email = model.Email.Trim(),
+                UserName = model.Email.Trim(),
+                PhoneNumber = model.PhoneNumber,
+                Address = model.Address ?? string.Empty
             };
 
-           
-            var result = _userManager.CreateAsync(user, password).Result;
-            if (result.Succeeded)
+            var result = await _userManager.CreateAsync(user, model.Password);
+            if (!result.Succeeded)
             {
-                _userManager.AddToRoleAsync(user, "Student").Wait();
-
-                var student = new Student()
-                {
-                    UserId = user.Id,
-                    FullName = user.UserName,
-                    
-                };
-
-                _context.Students.Add(student);
-                _context.SaveChanges();
-
-                return RedirectToAction("Login", "Account");
+                AddIdentityErrors(result);
+                await LoadCoursesAsync();
+                return View(model);
             }
-            else
+
+            var roleResult = await _userManager.AddToRoleAsync(user, "Student");
+            if (!roleResult.Succeeded)
             {
-                ViewBag.ErrorMessage = "Registration failed. Please try again.";
-                return View();
+                AddIdentityErrors(roleResult);
+                await LoadCoursesAsync();
+                return View(model);
             }
+
+            _context.Students.Add(new Student
+            {
+                UserId = user.Id,
+                FullName = user.FullName,
+                PhoneNumber = user.PhoneNumber ?? string.Empty,
+                University = model.University,
+                CourseId = model.CourseId
+            });
+
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "تم إنشاء الحساب بنجاح. يمكنك تسجيل الدخول الآن.";
+            return RedirectToAction(nameof(Login));
+        }
+
+        private async Task LoadCoursesAsync()
+        {
+            ViewBag.Courses = await _context.Courses.AsNoTracking()
+                .OrderBy(c => c.Title)
+                .ToListAsync();
         }
 
         [HttpGet]
-        public IActionResult AccessDenied()
-        {
-            return View();
-        }
+        public IActionResult AccessDenied() => View();
 
         [HttpGet]
-        public IActionResult Login()
-        {
+        public IActionResult Login() => View();
 
-            return View();
-        }
         [HttpPost]
-        public IActionResult Login(string email, string password)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Login(string email, string password)
         {
-            var result = _signInManager.PasswordSignInAsync(email, password, false, false).Result;  
+            var result = await _signInManager.PasswordSignInAsync(email, password, false, false);
             if (result.Succeeded)
-            {
                 return RedirectToAction("Index", "Home");
-            }
-            
-                ViewBag.ErrorMessage = "Invalid email or password.";
-                return View();
+
+            ViewBag.ErrorMessage = "Invalid email or password.";
+            return View();
         }
 
-        public IActionResult Logout()
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Logout()
         {
-            _signInManager.SignOutAsync().Wait();
-            return RedirectToAction("Login", "Account");
-        }   
+            await _signInManager.SignOutAsync();
+            return RedirectToAction(nameof(Login));
+        }
+
+        private void AddIdentityErrors(IdentityResult result)
+        {
+            foreach (var error in result.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+        }
     }
 }

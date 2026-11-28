@@ -8,7 +8,7 @@ namespace EduTrack.Models
     {
         [Required(ErrorMessage = "الاسم بالكامل مطلوب")]
         [Display(Name = "الاسم بالكامل")]
-        public string FullName { get; set; }
-        public string Address { get; internal set; }
+        public string FullName { get; set; } = string.Empty;
+        public string Address { get; internal set; } = string.Empty;
     }
 }

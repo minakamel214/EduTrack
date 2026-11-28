@@ -1,25 +1,30 @@
 ﻿@model ErrorViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostingEnvironment
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "خطأ";
+    Layout = "_Layout";
 }
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="panel panel-body p-lg text-center">
+            <div class="empty-icon mx-auto mb-3" style="background:#fee2e2;color:#991b1b;font-size:2.2rem;">⚠️</div>
+            <h1 class="h3 fw-bold mb-2">حدث خطأ أثناء معالجة الطلب</h1>
+            <p class="text-muted">يرجى المحاولة مرة أخرى أو العودة إلى الصفحة الرئيسية.</p>
+            @if (Model.ShowRequestId)
+            {
+                <p class="small text-muted">رقم الطلب: <code>@Model.RequestId</code></p>
+            }
+            <a asp-controller="Home" asp-action="Index" class="btn btn-primary mt-2">العودة للرئيسية</a>
 
-@if (Model.ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@Model.RequestId</code>
-    </p>
-}
-
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+            @if (HostingEnvironment.IsDevelopment())
+            {
+                <hr class="divider-soft" />
+                <div class="text-start small text-muted">
+                    <p class="mb-1"><strong>وضع التطوير:</strong> تظهر معلومات تفصيلية عن الخطأ في هذا الوضع فقط.</p>
+                    <p class="mb-0">لا تُفعّل بيئة التطوير على خدمة منشورة لأنها قد تعرض معلومات حساسة.</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

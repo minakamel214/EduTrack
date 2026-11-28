@@ -9,11 +9,11 @@ namespace EduTrack.Models
 
         [Required(ErrorMessage = "عنوان الكورس مطلوب")]
         [Display(Name = "اسم الكورس")]
-        public string Title { get; set; }
+        public string Title { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "وصف الكورس مطلوب")]
         [Display(Name = "وصف الكورس")]
-        public string Description { get; set; }
+        public string Description { get; set; } = string.Empty;
 
         [Range(1, 500, ErrorMessage = "عدد الساعات يجب أن يكون بين 1 و 500")]
         [Display(Name = "عدد الساعات")]

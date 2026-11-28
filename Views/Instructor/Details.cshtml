@@ -1,69 +1,64 @@
 @model EduTrack.Models.Instructor
 @{
     ViewData["Title"] = "تفاصيل المحاضر";
-    Layout = "_Layout";
 }
 
-<div class="container py-4">
-    <a asp-controller="Instructor" asp-action="Index" class="btn btn-outline-secondary btn-sm mb-4">
-        ← العودة لقائمة المحاضرين
-    </a>
+<a asp-controller="Instructor" asp-action="Index" class="back-link">← العودة إلى قائمة المحاضرين</a>
 
-    <div class="row">
-        <div class="col-md-4 text-center">
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="panel panel-body p-lg text-center h-100">
             @if (!string.IsNullOrEmpty(Model.ImagePath))
             {
-                <img src="~/images/instructors/@Model.ImagePath"
-                     alt="@Model.FullName"
-                     class="rounded-circle shadow mb-3"
-                     style="width:150px;height:150px;object-fit:cover;" />
+                <span class="avatar avatar-xl mb-3">
+                    <img src="~/images/instructors/@Model.ImagePath" alt="@Model.FullName" />
+                </span>
             }
             else
             {
-                <div class="rounded-circle bg-secondary d-inline-flex align-items-center justify-content-center shadow mb-3"
-                     style="width:150px;height:150px;font-size:3.5rem;color:white;">
-                    👤
-                </div>
+                <span class="avatar avatar-xl mb-3">
+                    @(string.IsNullOrEmpty(Model.FullName) ? "?" : Model.FullName.Substring(0, 1))
+                </span>
             }
-            <h3 class="fw-bold">@Model.FullName</h3>
-            <p class="text-primary fw-semibold">@Model.Specialization</p>
-            <p class="text-muted">@Model.Email</p>
+            <h2 class="h4 fw-bold mb-1">@Model.FullName</h2>
+            <p class="text-brand fw-semibold mb-2">@Model.Specialization</p>
+            <p class="text-muted small mb-3">@Model.Email</p>
+            <span class="badge badge-soft-info">@Model.Courses.Count كورس</span>
         </div>
+    </div>
 
-        <div class="col-md-8">
-            @if (!string.IsNullOrEmpty(Model.Bio))
-            {
-                <div class="card border-0 shadow-sm mb-4">
-                    <div class="card-body">
-                        <h5 class="card-title fw-bold">نبذة عن المحاضر</h5>
-                        <p class="text-muted mb-0">@Model.Bio</p>
+    <div class="col-md-8">
+        @if (!string.IsNullOrEmpty(Model.Bio))
+        {
+            <div class="panel mb-4">
+                <div class="panel-header"><h2 class="section-title">نبذة عن المحاضر</h2></div>
+                <div class="panel-body"><p class="text-muted mb-0">@Model.Bio</p></div>
+            </div>
+        }
+
+        <div class="panel">
+            <div class="panel-header success"><h2 class="section-title">الكورسات (@Model.Courses.Count)</h2></div>
+            <div class="panel-body">
+                @if (!Model.Courses.Any())
+                {
+                    <div class="empty-state mb-0">
+                        <div class="empty-icon">📚</div>
+                        <p class="mb-0">لا توجد كورسات مرتبطة بهذا المحاضر بعد.</p>
                     </div>
-                </div>
-            }
-
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-primary text-white fw-bold">
-                    الكورسات (@Model.Courses.Count)
-                </div>
-                <div class="card-body">
-                    @if (!Model.Courses.Any())
-                    {
-                        <p class="text-muted mb-0">لا توجد كورسات مرتبطة بهذا المحاضر بعد.</p>
-                    }
-                    else
-                    {
-                        <ul class="list-group list-group-flush">
-                            @foreach (var course in Model.Courses)
-                            {
-                                <li class="list-group-item d-flex justify-content-between align-items-center">
-                                    <span>@course.Title</span>
-                                    <a asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id"
-                                       class="btn btn-outline-primary btn-sm">عرض</a>
-                                </li>
-                            }
-                        </ul>
-                    }
-                </div>
+                }
+                else
+                {
+                    <ul class="clean-list">
+                        @foreach (var course in Model.Courses)
+                        {
+                            <li>
+                                <span class="fw-semibold">@course.Title</span>
+                                <a asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id"
+                                   class="btn btn-outline-primary btn-sm">عرض</a>
+                            </li>
+                        }
+                    </ul>
+                }
             </div>
         </div>
     </div>
